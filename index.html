@@ -50,6 +50,7 @@ body{overflow-x:hidden}
   <section id="preview" hidden>
     <h2>Check your list</h2>
     <label class="field">Deck name<input id="name" type="text"></label>
+    <label class="field"><input id="knownImport" type="checkbox" style="min-height:0"> Mark as “Known” (just test random words, without the learning system)</label>
     <p id="summary"></p>
     <div id="skipped" class="box bad"></div>
     <div class="box"><table><tbody id="rows"></tbody></table></div>
@@ -58,17 +59,20 @@ body{overflow-x:hidden}
 
   <section id="setup" hidden>
     <h2 id="deckTitle"></h2>
+    <label class="field"><input id="knownDeck" type="checkbox" style="min-height:0"> Known list (random test only)</label>
     <label class="field">Direction
       <select id="direction"><option value="je">Japanese → English</option><option value="ej">English → Japanese</option><option value="mix">Mixed</option></select></label>
     <label class="field">Mode
       <select id="mode"><option value="flip">Flip cards</option><option value="type">Typed answers</option></select></label>
     <label class="field">Cards this session<input id="amount" type="number" inputmode="numeric" min="1" step="1" placeholder="All"></label>
     <div class="row"><button type="button" data-amount="10">10</button><button type="button" data-amount="20">20</button><button type="button" data-amount="50">50</button><button type="button" data-amount="100">100</button><button type="button" data-amount="">All</button></div>
+    <div class="learning">
     <p id="available" class="muted" style="white-space:pre-line"></p>
     <label class="field"><input id="shuffle" type="checkbox" checked style="min-height:0"> Introduce new words in random order</label>
     <p class="muted">A word is mastered after 5 correct answers in a row. You learn up to 10 unmastered words at a time in each direction.</p>
+    </div>
     <div class="row"><button data-home>Back</button><button class="primary" id="start">Start</button></div>
-    <div class="row"><button id="reset">Reset progress</button></div>
+    <div class="row learning"><button id="reset">Reset progress</button></div>
   </section>
 
   <section id="study" hidden>
@@ -128,9 +132,9 @@ function home() {
   list.replaceChildren();
   decks.forEach((d, i) => {
     const row = el('div', '', {className: 'row'});
-    const open = el('button', `${d.name} (${d.cards.length})`);
+    const open = el('button', `${d.name} (${d.cards.length})${d.known ? ' · Known' : ''}`);
     open.style.flex = '4';
-    open.onclick = () => { deck = d; $('deckTitle').textContent = d.name; summary(); show('setup'); };
+    open.onclick = () => { deck = d; $('deckTitle').textContent = d.name; summary(); showKnown(); show('setup'); };
     const del = el('button', 'Delete');
     del.onclick = () => { if (confirm(`Delete "${d.name}"?`)) { decks.splice(i, 1); store(); home(); } };
     row.append(open, del);
@@ -170,6 +174,7 @@ $('upload').onchange = async e => {
     const {cards, skipped} = parse(decode(await file.arrayBuffer()));
     if (!cards.length) { $('message').textContent = 'No word pairs found. Use: Japanese - English'; return; }
     pending = cards;
+    $('knownImport').checked = false;
     $('name').value = file.name.replace(/\.txt$/i, '');
     $('summary').textContent = `${cards.length} words found.`;
     $('skipped').hidden = !skipped.length;
@@ -188,7 +193,8 @@ $('save').onclick = () => {
   const old = decks.find(d => d.name === name);
   if (old && confirm(`Update "${name}" and keep your progress? (Cancel saves a separate copy.)`)) {
     old.cards = pending.map(c => ({...c, p: old.cards.find(o => o.jp === c.jp && o.en === c.en)?.p}));
-  } else decks.push({name, cards: pending});
+    old.known = $('knownImport').checked;
+  } else decks.push({name, cards: pending, known: $('knownImport').checked});
   const ok = store();
   home();
   if (!ok) $('message').textContent = 'This browser blocked saving. The deck will be lost when you close the page.';
@@ -283,6 +289,10 @@ function pick() {
   const rest = (free.length ? free : all).filter(x => st(x) || active.length < POOL);
   return weighted(rest.length ? rest : active, x => st(x) ? 1 + Math.min((Date.now() - st(x).last) / DAY, 10) : 1);
 }
+function showKnown() {
+  $('knownDeck').checked = !!deck.known;
+  document.querySelectorAll('.learning').forEach(e => e.hidden = !!deck.known);
+}
 function summary() {
   const count = reverse => {
     const m = deck.cards.filter(c => isMastered(stats(c, reverse))).length;
@@ -300,8 +310,14 @@ function shuffled(a) {
 }
 // With "missed" the session repeats just those items; otherwise cards are picked one by one.
 function start(limit, missed) {
-  const fixed = missed ? shuffled(missed) : null;
-  session = {fixed, total: fixed ? fixed.length : (limit || deck.cards.length), done: 0, right: 0,
+  let fixed = missed ? shuffled(missed) : null;
+  // Known lists: a plain random selection, each word once.
+  if (!fixed && deck.known) {
+    const dir = $('direction').value;
+    fixed = shuffled(deck.cards).slice(0, limit || deck.cards.length)
+      .map(card => ({card, reverse: dir === 'ej' || (dir === 'mix' && Math.random() < .5)}));
+  }
+  session = {fixed, total: fixed ? fixed.length : (limit || deck.cards.length), known: !!deck.known, done: 0, right: 0,
     direction: $('direction').value, mode: $('mode').value, missed: [], mastered: [], retry: [], recent: [], note: ''};
   show('study');
   advance();
@@ -323,7 +339,7 @@ function face() {
 }
 function next() {
   const {card, reverse} = current(), st = stats(card, reverse);
-  session.intro = !st;
+  session.intro = !st && !session.known;
   session.flipped = false;
   session.result = null;
   $('card').className = '';
@@ -332,7 +348,8 @@ function next() {
   $('progress').textContent = `Card ${session.done + 1} of ${session.total} · ${reverse ? 'EN → JP' : 'JP → EN'}`;
   $('bar').max = session.total;
   $('bar').value = session.done;
-  $('status').textContent = !st ? '✨ New word: take a good look'
+  $('status').textContent = session.known ? '📘 Known list: random test'
+    : !st ? '✨ New word: take a good look'
     : isMastered(st) ? '⭐ Mastered: quick review'
     : '●'.repeat(st.streak) + '○'.repeat(GOAL - st.streak) + ` ${st.streak} of ${GOAL} in a row`;
   $('note').textContent = session.note;
@@ -383,7 +400,7 @@ function grade(correct) {
   if (session.intro) return;
   flyAway(correct);
   const item = current();
-  if (record(item, correct)) {
+  if (!session.known && record(item, correct)) {
     session.mastered.push(item.card);
     session.note = `🎉 Mastered: ${item.card.jp}`;
   }
@@ -391,7 +408,7 @@ function grade(correct) {
   else {
     if (!session.missed.some(m => m.card === item.card && m.reverse === item.reverse)) session.missed.push(item);
     if (!session.fixed) session.retry.push({item, at: session.done + 4});
-    session.note = `${item.card.jp} = ${item.card.en}. It will come back soon.`;
+    session.note = `${item.card.jp} = ${item.card.en}. ${session.fixed ? '' : ' It will come back soon.'}`;
   }
   session.done++;
   advance();
@@ -440,7 +457,7 @@ function results() {
   const missed = session.missed;
   $('score').textContent = `You got ${session.right} of ${session.total} right.` +
     (session.mastered.length ? ` 🎉 Newly mastered: ${session.mastered.length}.` : '') +
-    (missed.length ? ' Mistakes are how the app knows what to practise.' : ' Great work!');
+    (!missed.length ? ' Great work!' : session.known ? '' : ' Mistakes are how the app knows what to practise.');
   $('missedList').hidden = $('retry').hidden = !missed.length;
   $('missedList').replaceChildren(...missed.map(m => el('div', `${m.card.jp} - ${m.card.en}`)));
   show('results');
@@ -450,6 +467,7 @@ const amount = () => Math.max(0, Math.floor(Number($('amount').value) || 0));
 $('start').onclick = $('restart').onclick = () => start(amount());
 document.querySelectorAll('[data-amount]').forEach(b => b.onclick = () => $('amount').value = b.dataset.amount);
 $('retry').onclick = () => start(0, session.missed);
+$('knownDeck').onchange = e => { deck.known = e.target.checked; store(); showKnown(); summary(); };
 $('reset').onclick = () => {
   if (!confirm(`Reset all learning progress for "${deck.name}"?`)) return;
   deck.cards.forEach(c => delete c.p);
