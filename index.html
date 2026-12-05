@@ -3,84 +3,79 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Japanese Flashcards</title>
+<title>Japanese Courses</title>
 <style>
 :root{--bg:#f6f4ef;--card:#fff;--text:#222;--muted:#6b6b6b;--line:#ddd8cd;--accent:#b8372f;--good:#23753f;--bad:#b3261e}
 @media (prefers-color-scheme:dark){:root{--bg:#17171a;--card:#232328;--text:#eee;--muted:#a5a5ad;--line:#3a3a42;--accent:#e0665d;--good:#6fce8c;--bad:#ff8a80}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif;overflow-x:hidden}
 main{max-width:560px;margin:0 auto;padding:16px}
 h1{font-size:1.4rem}h2{font-size:1.15rem}
 [hidden]{display:none!important}
 button,input,select,.file{font:inherit;color:inherit;min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:10px 16px}
-button,.file{cursor:pointer}
+button,.file{cursor:pointer}button:disabled{opacity:.5;cursor:default}
 .primary{background:var(--accent);border-color:var(--accent);color:#fff}
-.file{display:block;text-align:center;background:var(--accent);color:#fff;border:0;position:relative}
+.file{display:block;text-align:center;position:relative;margin-top:24px}
 .file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
-input[type=text],input[type=number],select{width:100%}
+input[type=text],select{width:100%}
 label.field{display:block;margin:12px 0}
 .row{display:flex;gap:8px;margin-top:12px}.row>*{flex:1}
 .box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:12px;overflow-wrap:anywhere}
 .muted{color:var(--muted)}
-#card{width:100%;min-height:240px;margin-top:12px;font-size:2.2rem;overflow-wrap:anywhere;white-space:pre-line}
+.node{display:block;width:100%;text-align:left;margin-top:10px;overflow-wrap:anywhere}
+.node small{display:block;color:var(--muted)}
+.node.done{border:2px solid var(--good)}.node.current{border:2px solid var(--accent)}
+.node.recap{border-style:dashed}
+rt{font-size:.5em;font-weight:400}
+#card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;min-height:240px;margin-top:12px;font-size:2.2rem;overflow-wrap:anywhere;transition:box-shadow .2s,border-color .2s}
 #feedback{font-weight:600;min-height:1.5em;overflow-wrap:anywhere}
 .good{color:var(--good)}.bad{color:var(--bad)}
-table{width:100%;border-collapse:collapse}td{border-bottom:1px solid var(--line);padding:6px;vertical-align:top;width:50%}
-body{overflow-x:hidden}
+table{width:100%;border-collapse:collapse}td{border-bottom:1px solid var(--line);padding:6px;width:50%;overflow-wrap:anywhere}
+progress{width:100%;accent-color:var(--good)}
 #card.right,.ghost.right{border:3px solid var(--good);box-shadow:0 0 30px 6px var(--good)}
 #card.wrong,.ghost.wrong{border:3px solid var(--bad);box-shadow:0 0 30px 6px var(--bad)}
-#card{transition:box-shadow .2s,border-color .2s}
-.ghost{position:fixed;margin:0;pointer-events:none;z-index:10;display:flex;align-items:center;justify-content:center;border-radius:10px;background:var(--card)}
+.ghost{position:fixed;border-radius:10px;margin:0;pointer-events:none;z-index:10;background:var(--card)}
 #card.enter{animation:enter .3s ease-out}
 @keyframes enter{from{opacity:0;transform:scale(.92)}}
 @media (prefers-reduced-motion:reduce){#card.enter{animation:none}}
-[data-amount]{padding-left:4px;padding-right:4px;min-width:0}
 </style>
 </head>
 <body>
 <main>
   <section id="home">
-    <h1>Japanese Flashcards <span lang="ja">単語帳</span></h1>
-    <label class="file">Upload word list (.txt)<input id="upload" type="file" accept=".txt,text/plain"></label>
-    <p class="muted">One word per line, like: <span lang="ja">こんにちは</span> - hello</p>
+    <h1>Japanese Courses <span lang="ja">日本語</span></h1>
+    <label class="field">Answer mode
+      <select id="mode"><option value="flip">Flip cards</option><option value="type">Typed answers (romaji, kana or kanji)</option></select></label>
     <p id="message" class="bad" role="alert"></p>
-    <div id="decks"></div>
+    <div id="paths"></div>
+    <label class="file">Make courses from a word list (.txt)<input id="upload" type="file" accept=".txt,text/plain"></label>
+    <p class="muted">One word per line: <span lang="ja">水[みず]</span> - water</p>
   </section>
 
   <section id="preview" hidden>
     <h2>Check your list</h2>
-    <label class="field">Deck name<input id="name" type="text"></label>
-    <label class="field"><input id="knownImport" type="checkbox" style="min-height:0"> Mark as “Known” (just test random words, without the learning system)</label>
+    <label class="field">Name<input id="name" type="text"></label>
+    <label class="field"><input id="known" type="checkbox" style="min-height:0"> I already know these (mark as completed)</label>
     <p id="summary"></p>
-    <div id="skipped" class="box bad"></div>
-    <div class="box"><table><tbody id="rows"></tbody></table></div>
-    <div class="row"><button data-home>Cancel</button><button class="primary" id="save">Save deck</button></div>
+    <div id="skipped" class="box bad" style="white-space:pre-line"></div>
+    <div class="box"><table><tbody id="previewRows"></tbody></table></div>
+    <div class="row"><button data-home>Cancel</button><button class="primary" id="save">Create</button></div>
   </section>
 
-  <section id="setup" hidden>
-    <h2 id="deckTitle"></h2>
-    <label class="field"><input id="knownDeck" type="checkbox" style="min-height:0"> Known list (random test only)</label>
-    <label class="field">Direction
-      <select id="direction"><option value="je">Japanese → English</option><option value="ej">English → Japanese</option><option value="mix">Mixed</option></select></label>
-    <label class="field">Mode
-      <select id="mode"><option value="flip">Flip cards</option><option value="type">Typed answers</option></select></label>
-    <label class="field">Cards this session<input id="amount" type="number" inputmode="numeric" min="1" step="1" placeholder="All"></label>
-    <div class="row"><button type="button" data-amount="10">10</button><button type="button" data-amount="20">20</button><button type="button" data-amount="50">50</button><button type="button" data-amount="100">100</button><button type="button" data-amount="">All</button></div>
-    <div class="learning">
-    <p id="available" class="muted" style="white-space:pre-line"></p>
-    <label class="field"><input id="shuffle" type="checkbox" checked style="min-height:0"> Introduce new words in random order</label>
-    <p class="muted">A word is mastered after 5 correct answers in a row. You learn up to 10 unmastered words at a time in each direction.</p>
-    </div>
-    <div class="row"><button data-home>Back</button><button class="primary" id="start">Start</button></div>
-    <div class="row learning"><button id="reset">Reset progress</button></div>
+  <section id="course" hidden>
+    <h2 id="courseTitle"></h2>
+    <p id="courseInfo" class="muted"></p>
+    <div class="row"><button data-home>Back</button><button class="primary" id="start">Start lesson</button></div>
+    <div class="box"><table><tbody id="courseRows"></tbody></table></div>
+    <div class="row"><button id="reset">Reset progress</button></div>
   </section>
 
   <section id="study" hidden>
     <div class="row"><button data-home>Quit</button></div>
     <p id="progress" class="muted"></p>
-    <progress id="bar" aria-label="Session progress" style="width:100%;accent-color:var(--good)"></progress>
+    <progress id="bar" aria-label="Lesson progress"></progress>
     <p id="status"></p>
-    <p id="note" class="muted" aria-live="polite" style="min-height:3em;margin:0;overflow-wrap:anywhere"></p>
+    <p id="note" class="muted" aria-live="polite" style="min-height:3em;margin:0"></p>
     <button id="card"></button>
     <div id="introControls"><div class="row"><button id="gotIt" class="primary">Got it</button></div></div>
     <div id="flipControls">
@@ -96,54 +91,50 @@ body{overflow-x:hidden}
   </section>
 
   <section id="results" hidden>
-    <h2>Finished!</h2>
+    <h2 id="resultTitle"></h2>
     <p id="score"></p>
     <div id="missedList" class="box"></div>
-    <div class="row"><button data-home>Home</button><button id="restart">New session</button></div>
-    <div class="row"><button id="retry" class="primary">Practise missed words</button></div>
+    <div class="row"><button data-home>Courses</button><button id="continue" class="primary"></button></div>
   </section>
 </main>
 
+<script src="courses.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const KEY = 'jp-flashcards-v1';
-let decks = load(), pending = [], deck, session;
+const KEY = 'jp-courses-v1', OLD_KEY = 'jp-flashcards-v1';
+const GOAL = 5, POOL = 10;
+const RECAP_EVERY = 4;     // a recap lesson after every 4 courses
+const UPLOAD_SIZE = 40;    // longer uploaded lists are split into several courses
+let state = load(), session, selected, pending = [];
 
+function read(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
+function store() { try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch { return false; } }
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(d) ? d : []; }
-  catch { return []; }
-}
-function store() {
-  try { localStorage.setItem(KEY, JSON.stringify(decks)); return true; }
-  catch { return false; }
-}
-function show(id) {
-  document.querySelectorAll('section').forEach(s => s.hidden = s.id !== id);
-  window.scrollTo(0, 0);
-}
-function el(tag, text, attrs = {}) {
-  const e = document.createElement(tag);
-  e.textContent = text;
-  Object.assign(e, attrs);
-  return e;
-}
-function home() {
-  const list = $('decks');
-  list.replaceChildren();
-  decks.forEach((d, i) => {
-    const row = el('div', '', {className: 'row'});
-    const open = el('button', `${d.name} (${d.cards.length})${d.known ? ' · Known' : ''}`);
-    open.style.flex = '4';
-    open.onclick = () => { deck = d; $('deckTitle').textContent = d.name; summary(); showKnown(); show('setup'); };
-    const del = el('button', 'Delete');
-    del.onclick = () => { if (confirm(`Delete "${d.name}"?`)) { decks.splice(i, 1); store(); home(); } };
-    row.append(open, del);
-    list.append(row);
+  const saved = read(KEY);
+  if (saved) return saved;
+  const s = {progress: {}, done: {}, recaps: {}, uploads: [], mode: 'flip'};
+  // Bring over decks (and their progress) from the earlier flashcard version.
+  const old = read(OLD_KEY);
+  if (Array.isArray(old)) old.forEach((d, n) => {
+    const up = makeUpload(`old${n}`, d.name, d.cards.map(c => ({jp: c.jp, en: c.en})));
+    s.uploads.push(up);
+    up.courses.forEach(course => {
+      if (d.known) s.done[course.id] = true;
+      course.cards.forEach(c => {
+        const p = d.cards.find(o => o.jp === c.jp && o.en === c.en)?.p;
+        if (p) (s.progress[course.id] ||= {})[c.jp] = p;
+      });
+    });
   });
-  show('home');
+  return s;
+}
+function makeUpload(id, name, cards) {
+  const parts = Math.ceil(cards.length / UPLOAD_SIZE), size = Math.ceil(cards.length / parts);
+  return {id, name, courses: Array.from({length: parts}, (_, i) => ({
+    id: `${id}-${i}`, title: parts > 1 ? `${name} (part ${i + 1})` : name, cards: cards.slice(i * size, (i + 1) * size)}))};
 }
 
-// ---------- Import ----------
+// ---------- Word lists ----------
 function decode(buffer) {
   const b = new Uint8Array(buffer);
   if (b[0] === 0xFF && b[1] === 0xFE) return new TextDecoder('utf-16le').decode(b);
@@ -156,58 +147,163 @@ function parse(text) {
   text.split(/\r\n|\r|\n/).forEach((raw, i) => {
     const line = raw.trim();
     if (!line) return;
-    // Prefer a dash with spaces around it, so "T-shirt" stays intact.
-    // The Japanese long vowel mark (ー) is never treated as a separator.
-    const m = line.match(/^(.+?)(?:[ \t\u3000]+[-–—−－][ \t\u3000]+|[ \t\u3000]*[–—－\t][ \t\u3000]*)(.+)$/)
+    // Prefer a dash with spaces around it, so "T-shirt" stays intact. ー is never a separator.
+    const m = line.match(/^(.+?)(?:[ \t　]+[-–—−－][ \t　]+|[ \t　]*[–—－\t][ \t　]*)(.+)$/)
            || line.match(/^([^-]*[^\x00-\x7F-][^-]*)-(.+)$/);
     if (m && m[1].trim() && m[2].trim()) cards.push({jp: m[1].trim(), en: m[2].trim()});
     else skipped.push(`Line ${i + 1}: ${line}`);
   });
   return {cards, skipped};
 }
-$('upload').onchange = async e => {
-  const file = e.target.files[0];
-  e.target.value = '';
-  if (!file) return;
-  $('message').textContent = '';
-  try {
-    const {cards, skipped} = parse(decode(await file.arrayBuffer()));
-    if (!cards.length) { $('message').textContent = 'No word pairs found. Use: Japanese - English'; return; }
-    pending = cards;
-    $('knownImport').checked = false;
-    $('name').value = file.name.replace(/\.txt$/i, '');
-    $('summary').textContent = `${cards.length} words found.`;
-    $('skipped').hidden = !skipped.length;
-    $('skipped').style.whiteSpace = 'pre-line';
-    $('skipped').textContent = `Skipped ${skipped.length} line(s):\n${skipped.join('\n')}`;
-    $('rows').replaceChildren(...cards.map(c => {
-      const tr = document.createElement('tr');
-      tr.append(el('td', c.jp, {lang: 'ja'}), el('td', c.en));
-      return tr;
-    }));
-    show('preview');
-  } catch { $('message').textContent = 'That file could not be read.'; }
-};
-$('save').onclick = () => {
-  const name = $('name').value.trim() || 'My deck';
-  const old = decks.find(d => d.name === name);
-  if (old && confirm(`Update "${name}" and keep your progress? (Cancel saves a separate copy.)`)) {
-    old.cards = pending.map(c => ({...c, p: old.cards.find(o => o.jp === c.jp && o.en === c.en)?.p}));
-    old.known = $('knownImport').checked;
-  } else decks.push({name, cards: pending, known: $('knownImport').checked});
-  const ok = store();
-  home();
-  if (!ok) $('message').textContent = 'This browser blocked saving. The deck will be lost when you close the page.';
-};
+const FURI = /([㐀-鿿々〆ヶ]+)\[([^\]]+)\]/g;
+const written = jp => jp.replace(FURI, '$1');
+const reading = jp => jp.replace(FURI, '$2');
+function ruby(jp) {
+  const span = document.createElement('span');
+  span.lang = 'ja';
+  let at = 0;
+  for (const m of jp.matchAll(FURI)) {
+    const r = document.createElement('ruby');
+    r.append(m[1], el('rt', m[2]));
+    span.append(jp.slice(at, m.index), r);
+    at = m.index + m[0].length;
+  }
+  span.append(jp.slice(at));
+  return span;
+}
+function el(tag, text, attrs = {}) {
+  const e = document.createElement(tag);
+  e.textContent = text;
+  Object.assign(e, attrs);
+  return e;
+}
+function wordRow(c) {
+  const tr = document.createElement('tr'), td = document.createElement('td');
+  td.append(ruby(c.jp));
+  tr.append(td, el('td', c.en));
+  return tr;
+}
+
+// ---------- Course paths ----------
+const builtIn = COURSES.map(c => ({id: c.id, title: c.title, level: c.level, cards: parse(c.words).cards}));
+const allPaths = () => [{id: 'main', name: 'Courses', courses: builtIn}, ...state.uploads];
+// A path is its courses in order, with a recap after every RECAP_EVERY courses.
+function nodes(path) {
+  const out = [];
+  path.courses.forEach((course, i) => {
+    out.push({...course, path});
+    if ((i + 1) % RECAP_EVERY === 0) out.push({
+      id: `${path.id}:recap:${i + 1}`, recap: true, path, title: `Recap: courses 1–${i + 1}`,
+      cards: path.courses.slice(0, i + 1).flatMap(c => c.cards.map(w => ({...w, course: c.id})))});
+  });
+  // Everything is locked after the first unfinished lesson. Finished lessons stay open.
+  let open = true;
+  out.forEach(n => { n.done = !!state.done[n.id]; n.locked = !n.done && !open; if (!n.done) open = false; });
+  return out;
+}
+const progressOf = (course, card) => state.progress[course]?.[card.jp];
+const mastered = st => !!st && st.streak >= GOAL;
+const learned = (course, card) => { const p = progressOf(course, card); return mastered(p?.je) && mastered(p?.ej); };
+const learnedCount = n => n.cards.filter(c => learned(n.id, c)).length;
+
+function show(id) {
+  document.querySelectorAll('section').forEach(s => s.hidden = s.id !== id);
+  window.scrollTo(0, 0);
+}
+function home() {
+  $('mode').value = state.mode;
+  $('paths').replaceChildren(...allPaths().map(path => {
+    const box = el('div', '');
+    box.append(el('h2', path.name));
+    let current = true;
+    nodes(path).forEach((n, i) => {
+      const icon = n.done ? '✅' : n.locked ? '🔒' : n.recap ? '🔁' : '▶️';
+      const b = el('button', `${icon} ${n.title}`, {className: 'node' + (n.recap ? ' recap' : ''), disabled: n.locked});
+      if (n.done) b.classList.add('done');
+      else if (current) { b.classList.add('current'); current = false; }
+      b.append(el('small', n.recap ? `Review of all ${n.cards.length} words so far`
+        : `${n.level ? n.level + ' · ' : ''}${n.done ? 'Completed' : `${learnedCount(n)} of ${n.cards.length} words learned`}`));
+      b.onclick = () => openCourse(n);
+      box.append(b);
+    });
+    if (path.id !== 'main') {
+      const del = el('button', `Delete "${path.name}"`, {className: 'node'});
+      del.onclick = () => {
+        if (!confirm(`Delete "${path.name}" and its progress?`)) return;
+        nodes(path).forEach(n => { delete state.progress[n.id]; delete state.done[n.id]; delete state.recaps[n.id]; });
+        state.uploads = state.uploads.filter(u => u.id !== path.id);
+        store(); home();
+      };
+      box.append(del);
+    }
+    return box;
+  }));
+  show('home');
+}
+function openCourse(n) {
+  selected = n;
+  $('courseTitle').textContent = n.title;
+  $('courseInfo').textContent = n.recap
+    ? `${n.cards.length} words. Missed words come back until you get them right. You can quit and resume.`
+    : n.done ? `Completed. Practise ${n.cards.length} cards whenever you like.`
+    : `${learnedCount(n)} of ${n.cards.length} words learned. Learned = ${GOAL} correct in a row in both directions. Each lesson is ${n.cards.length} cards.`;
+  $('start').textContent = state.recaps[n.id] ? 'Resume recap' : n.done ? 'Practise' : 'Start lesson';
+  $('courseRows').replaceChildren(...n.cards.map(wordRow));
+  $('reset').hidden = n.recap;
+  show('course');
+}
 
 // ---------- Answer checking ----------
 function normalize(s) {
   return s.normalize('NFKC').toLowerCase()
-    .replace(/[\u30A1-\u30F6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)) // katakana = hiragana
+    .replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)) // katakana = hiragana
     .replace(/[\s.!?。、！？'’"「」~〜]/g, '');
 }
-// Accepts the whole entry, each alternative, and text with or without (brackets).
-// For "水 (みず)" both 水 and みず count.
+// Romaji to hiragana. Accepts Hepburn (shi, chi, tsu) and the shorter forms (si, ti, tu).
+const ROMAJI = {};
+(function () {
+  const add = (keys, kana) => keys.split(' ').forEach((k, i) => ROMAJI[k] = kana.split(' ')[i]);
+  add('a i u e o', 'あ い う え お');
+  const rows = {k:'かきくけこ', g:'がぎぐげご', s:'さしすせそ', z:'ざじずぜぞ', t:'たちつてと', d:'だぢづでど', n:'なにぬねの', h:'はひふへほ', b:'ばびぶべぼ', p:'ぱぴぷぺぽ', m:'まみむめも', r:'らりるれろ'};
+  for (const [c, kana] of Object.entries(rows)) {
+    [...'aiueo'].forEach((v, i) => ROMAJI[c + v] = kana[i]);
+    add(`${c}ya ${c}yu ${c}yo`, `${kana[1]}ゃ ${kana[1]}ゅ ${kana[1]}ょ`);
+  }
+  add('ya yu yo wa wo', 'や ゆ よ わ を');
+  add('shi chi tsu fu ji di', 'し ち つ ふ じ でぃ');
+  add('sha shu sho she cha chu cho che ja ju jo je', 'しゃ しゅ しょ しぇ ちゃ ちゅ ちょ ちぇ じゃ じゅ じょ じぇ');
+  add('fa fi fe fo thi dhi', 'ふぁ ふぃ ふぇ ふぉ てぃ でぃ');
+})();
+function toKana(input) {
+  const s = input.toLowerCase().trim()
+    .replace(/[āīūēō]/g, c => ({ā:'aa', ī:'ii', ū:'uu', ē:'ee', ō:'ou'})[c])
+    .replace(/[\s.!?,]/g, '');
+  let out = '', i = 0;
+  while (i < s.length) {
+    const c = s[i], next = s[i + 1];
+    if (c === '-') { out += 'ー'; i++; continue; }
+    if ((c === next && /[bcdfghjkmpqrstvwz]/.test(c)) || s.startsWith('tch', i)) { out += 'っ'; i++; continue; }
+    const len = [3, 2, 1].find(l => ROMAJI[s.slice(i, i + l)]);
+    if (len) { out += ROMAJI[s.slice(i, i + len)]; i += len; continue; }
+    if (c === 'n' || (c === 'm' && /[bp]/.test(next || ''))) {
+      out += 'ん';
+      // "n'" and a final or pre-consonant "nn" are a single ん
+      i += next === "'" || (next === 'n' && !/[aiueoy]/.test(s[i + 2] || '')) ? 2 : 1;
+      continue;
+    }
+    return null;
+  }
+  return out;
+}
+// Makes spellings that sound the same compare as equal.
+function sound(kana) {
+  const vowels = {a:'あかがさざただなはばぱまやらわゃぁ', i:'いきぎしじちぢにひびぴみりぃ', u:'うくぐすずつづぬふぶぷむゆるゅぅ', e:'えけげせぜてでねへべぺめれぇ', o:'おこごそぞとどのほぼぽもよろをょぉ'};
+  const kanaFor = {a:'あ', i:'い', u:'う', e:'え', o:'お'};
+  const vowel = ch => Object.keys(vowels).find(v => vowels[v].includes(ch));
+  let s = normalize(kana).replace(/を/g, 'お').replace(/ぢ/g, 'じ').replace(/づ/g, 'ず').replace(/てぃ/g, 'ち');
+  s = s.replace(/(.)ー/g, (_, a) => a + (kanaFor[vowel(a)] || 'ー'));
+  return s.replace(/(.)う/g, (m, a) => vowel(a) === 'o' ? a + 'お' : m);
+}
 function accepted(text, isJapanese) {
   const t = text.normalize('NFKC');
   const parts = [t, ...t.split(isJapanese ? /[\/;,、・]/ : /[\/;,]/)];
@@ -220,36 +316,38 @@ function accepted(text, isJapanese) {
   }
   return out;
 }
-const isCorrect = (input, expected, isJapanese) => accepted(expected, isJapanese).has(normalize(input));
+function isCorrect(input, card, isJapanese) {
+  if (!isJapanese) return accepted(card.en, false).has(normalize(input));
+  const forms = [...accepted(written(card.jp), true), ...accepted(reading(card.jp), true)];
+  if (forms.includes(normalize(input))) return true;
+  const typed = toKana(input) ?? input;
+  if (!normalize(typed)) return false;
+  return forms.some(f => {
+    const want = sound(f), got = sound(typed);
+    if (want.length !== got.length) return false;
+    // The particles は and へ may be typed as "wa" and "e".
+    return [...want].every((c, i) => c === got[i] || (i > 0 && ((c === 'は' && got[i] === 'わ') || (c === 'へ' && got[i] === 'え'))));
+  });
+}
 
-// ---------- Study ----------
+// ---------- Lessons ----------
 function shuffled(a) {
   a = [...a];
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
-// ---------- Learning system ----------
-// Progress is stored per word and per direction: card.p.je and card.p.ej
-const GOAL = 5, POOL = 10, DAY = 864e5;
-const REVIEW_DAYS = [1, 3, 7, 14, 30];   // gaps between reviews of mastered words
-const stats = (card, reverse) => card.p?.[reverse ? 'ej' : 'je'];
-const isMastered = st => !!st && st.streak >= GOAL;
-function record(item, correct) {
-  const dir = item.reverse ? 'ej' : 'je';
-  item.card.p ||= {};
-  const st = item.card.p[dir] ||= {streak: 0, right: 0, wrong: 0, due: 0, last: 0};
-  const was = isMastered(st);
-  if (!correct) { st.wrong++; st.streak = 0; st.due = 0; }
-  else {
-    st.right++;
-    // A mastered word only moves to a longer gap if its review was actually due.
-    if (!was || Date.now() >= st.due) st.streak++;
-    if (isMastered(st) && (!was || Date.now() >= st.due))
-      st.due = Date.now() + REVIEW_DAYS[Math.min(st.streak - GOAL, REVIEW_DAYS.length - 1)] * DAY;
-  }
-  st.last = Date.now();
-  store();
-  return !was && isMastered(st);
+const randomSide = card => ({card, reverse: Math.random() < .5});
+function start(n) {
+  selected = n;
+  let queue = null;
+  if (n.recap && !n.done) {
+    // The remaining recap cards are saved, so a long recap can be resumed.
+    queue = (state.recaps[n.id] || []).map(q => ({card: n.cards.find(c => c.course === q.course && c.jp === q.jp), reverse: q.reverse})).filter(q => q.card);
+    if (!queue.length) queue = shuffled(n.cards).map(randomSide);
+  } else if (n.done) queue = shuffled(n.cards).map(randomSide);
+  session = {node: n, queue, total: queue ? queue.length : n.cards.length, done: 0, right: 0, missed: [], retry: [], recent: [], note: null};
+  show('study');
+  advance();
 }
 function weighted(list, weight) {
   const w = list.map(weight);
@@ -257,164 +355,153 @@ function weighted(list, weight) {
   return list.find((_, i) => (r -= w[i]) < 0) || list[list.length - 1];
 }
 function pick() {
-  const dir = session.direction;
-  const reverse = dir === 'ej' || (dir === 'mix' && Math.random() < .5);
-  const all = deck.cards.map(card => ({card, reverse}));
-  // Avoid repeating the last few words (fewer in tiny decks).
-  const gap = Math.min(3, deck.cards.length - 1);
+  const {id, cards} = session.node;
+  const gap = Math.min(3, cards.length - 1);
   const recent = gap ? session.recent.slice(-gap) : [];
-  const free = all.filter(x => !recent.includes(x.card));
-  const st = x => stats(x.card, x.reverse);
-  const active = all.filter(x => st(x) && !isMastered(st(x)));
-  const ready = free.filter(x => st(x) && !isMastered(st(x)));
-  const fresh = free.filter(x => !st(x));
-  const due = free.filter(x => isMastered(st(x)) && Date.now() >= st(x).due);
-
-  // 1. A recent mistake comes back after a few other cards.
-  const retry = session.retry.find(r => r.at <= session.done && r.item.reverse === reverse && !recent.includes(r.item.card));
+  const retry = session.retry.find(r => r.at <= session.done && !recent.includes(r.item.card));
   if (retry) return retry.item;
-  // 2. Now and then, check a mastered word that is due.
-  if (due.length && (Math.random() < .2 || (!ready.length && !fresh.length))) return weighted(due, () => 1);
-  // 3. Add a new word only while fewer than POOL words are still being learned.
-  if (fresh.length && active.length < POOL && (!ready.length || active.length < 4 || Math.random() < .35))
-    return $('shuffle').checked ? weighted(fresh, () => 1) : fresh[0];
-  // 4. Practise words being learned, favouring frequent mistakes and long waits.
-  if (ready.length) return weighted(ready, x => {
-    const p = st(x), errors = p.wrong / (p.right + p.wrong || 1);
-    return 1 + 4 * errors + (p.streak ? 0 : 2) + Math.min((Date.now() - p.last) / 60000, 3);
+  const fresh = cards.filter(c => !progressOf(id, c));
+  const active = cards.filter(c => progressOf(id, c) && !learned(id, c));
+  // Directions still to be learned. English → Japanese starts after one correct Japanese → English.
+  const open = active.flatMap(card => {
+    const p = progressOf(id, card);
+    return [false, true].filter(reverse => !mastered(p[reverse ? 'ej' : 'je']) && (!reverse || p.je?.streak > 0 || p.ej?.right > 0))
+      .map(reverse => ({card, reverse}));
   });
-  if (due.length) return weighted(due, () => 1);
-  if (fresh.length && active.length < POOL) return fresh[0];
-  // 5. Nothing is due: extra practice, preferring words seen longest ago.
-  const rest = (free.length ? free : all).filter(x => st(x) || active.length < POOL);
-  return weighted(rest.length ? rest : active, x => st(x) ? 1 + Math.min((Date.now() - st(x).last) / DAY, 10) : 1);
+  const ready = open.filter(x => !recent.includes(x.card));
+  if (fresh.length && active.length < POOL && (!ready.length || active.length < 4 || Math.random() < .35)) return {card: fresh[0], reverse: false, intro: true};
+  if (ready.length) return weighted(ready, x => {
+    const p = progressOf(id, x.card)[x.reverse ? 'ej' : 'je'];
+    if (!p) return 3;
+    return 1 + 4 * p.wrong / (p.right + p.wrong || 1) + (p.streak ? 0 : 2) + Math.min((Date.now() - p.last) / 60000, 3);
+  });
+  // Only recently seen words are left: mix in a learned one, or repeat one.
+  const spare = cards.filter(c => learned(id, c) && !recent.includes(c));
+  if (spare.length) return randomSide(weighted(spare, () => 1));
+  return open[Math.floor(Math.random() * open.length)] || randomSide(cards[0]);
 }
-function showKnown() {
-  $('knownDeck').checked = !!deck.known;
-  document.querySelectorAll('.learning').forEach(e => e.hidden = !!deck.known);
-}
-function summary() {
-  const count = reverse => {
-    const m = deck.cards.filter(c => isMastered(stats(c, reverse))).length;
-    const l = deck.cards.filter(c => stats(c, reverse)).length - m;
-    return `${m} mastered · ${l} learning · ${deck.cards.length - m - l} new`;
-  };
-  $('available').textContent = `Japanese → English: ${count(false)}\nEnglish → Japanese: ${count(true)}`;
-}
-
-// ---------- Study ----------
-function shuffled(a) {
-  a = [...a];
-  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
-  return a;
-}
-// With "missed" the session repeats just those items; otherwise cards are picked one by one.
-function start(limit, missed) {
-  let fixed = missed ? shuffled(missed) : null;
-  // Known lists: a plain random selection, each word once.
-  if (!fixed && deck.known) {
-    const dir = $('direction').value;
-    fixed = shuffled(deck.cards).slice(0, limit || deck.cards.length)
-      .map(card => ({card, reverse: dir === 'ej' || (dir === 'mix' && Math.random() < .5)}));
-  }
-  session = {fixed, total: fixed ? fixed.length : (limit || deck.cards.length), known: !!deck.known, done: 0, right: 0,
-    direction: $('direction').value, mode: $('mode').value, missed: [], mastered: [], retry: [], recent: [], note: ''};
-  show('study');
-  advance();
-}
+const finished = () => !session.node.done && !session.node.recap && session.node.cards.every(c => learned(session.node.id, c));
 function advance() {
-  if (session.done >= session.total) return results();
-  session.item = session.fixed ? session.fixed[session.done] : pick();
-  session.recent.push(session.item.card);
-  session.retry = session.retry.filter(r => r.item.card !== session.item.card || r.item.reverse !== session.item.reverse);
+  const over = session.queue ? session.done >= session.queue.length : session.done >= session.total || finished();
+  if (over) return results();
+  const item = session.queue ? session.queue[session.done] : pick();
+  session.item = item;
+  session.recent.push(item.card);
+  session.retry = session.retry.filter(r => r.item.card !== item.card || r.item.reverse !== item.reverse);
   next();
 }
-const current = () => session.item;
 function face() {
-  const {card, reverse} = current();
-  if (session.intro) { $('card').textContent = `${card.jp}\n${card.en}`; $('card').lang = 'ja'; return; }
-  const japanese = reverse === session.flipped;
-  $('card').textContent = japanese ? card.jp : card.en;
-  $('card').lang = japanese ? 'ja' : 'en';
+  const {card, reverse, intro} = session.item;
+  const english = () => el('span', card.en, {lang: 'en'});
+  $('card').replaceChildren(...(intro ? [ruby(card.jp), english()] : [reverse === session.flipped ? ruby(card.jp) : english()]));
 }
 function next() {
-  const {card, reverse} = current(), st = stats(card, reverse);
-  session.intro = !st && !session.known;
+  const {card, reverse, intro} = session.item;
+  const st = progressOf(session.node.id, card)?.[reverse ? 'ej' : 'je'];
   session.flipped = false;
   session.result = null;
   $('card').className = '';
   void $('card').offsetWidth; // restart the entry animation
   $('card').className = 'enter';
-  $('progress').textContent = `Card ${session.done + 1} of ${session.total} · ${reverse ? 'EN → JP' : 'JP → EN'}`;
-  $('bar').max = session.total;
+  const total = session.queue ? session.queue.length : session.total;
+  $('progress').textContent = `Card ${session.done + 1} of ${total} · ${reverse ? 'EN → JP' : 'JP → EN'}`;
+  $('bar').max = total;
   $('bar').value = session.done;
-  $('status').textContent = session.known ? '📘 Known list: random test'
-    : !st ? '✨ New word: take a good look'
-    : isMastered(st) ? '⭐ Mastered: quick review'
-    : '●'.repeat(st.streak) + '○'.repeat(GOAL - st.streak) + ` ${st.streak} of ${GOAL} in a row`;
-  $('note').textContent = session.note;
-  session.note = '';
+  $('status').textContent = session.node.recap ? '🔁 Recap' : intro ? '✨ New word: take a good look'
+    : session.node.done || mastered(st) ? '⭐ Review'
+    : '●'.repeat(st?.streak || 0) + '○'.repeat(GOAL - (st?.streak || 0)) + ` ${st?.streak || 0} of ${GOAL} in a row`;
+  $('note').replaceChildren(...(session.note || []));
+  session.note = null;
   face();
-  $('introControls').hidden = !session.intro;
-  $('flipControls').hidden = session.intro || session.mode !== 'flip';
-  $('typeControls').hidden = session.intro || session.mode !== 'type';
+  const type = state.mode === 'type';
+  $('introControls').hidden = !intro;
+  $('flipControls').hidden = intro || type;
+  $('typeControls').hidden = intro || !type;
   $('answer').value = '';
   $('answer').readOnly = false;
   $('answer').lang = reverse ? 'ja' : 'en';
-  $('answer').placeholder = reverse ? 'Type in Japanese' : 'Type in English';
+  $('answer').placeholder = reverse ? 'Japanese or romaji' : 'Type in English';
   $('feedback').textContent = '';
   $('override').hidden = true;
   $('check').textContent = 'Check';
-  $(session.intro ? 'gotIt' : session.mode === 'type' ? 'answer' : 'card').focus();
+  $(intro ? 'gotIt' : type ? 'answer' : 'card').focus();
 }
+function entry(card) {
+  const course = state.progress[session.node.id] ||= {};
+  return course[card.jp] ||= {};
+}
+const blank = () => ({streak: 0, right: 0, wrong: 0, last: Date.now()});
 // Looking at a new word isn't scored. It is quizzed a couple of cards later.
 function learn() {
-  const item = current();
-  item.card.p ||= {};
-  item.card.p[item.reverse ? 'ej' : 'je'] = {streak: 0, right: 0, wrong: 0, due: 0, last: Date.now()};
+  const {card} = session.item, p = entry(card);
+  p.je ||= blank();
   store();
-  session.retry.push({item, at: session.done + 2});
-  // In a tiny deck there is nothing else to show first, so quiz it right away.
-  if (deck.cards.length === 1) return next();
+  session.retry.push({item: {card, reverse: false}, at: session.done + 2});
+  if (session.node.cards.length === 1) { session.item = {card, reverse: false}; return next(); }
   advance();
 }
-// A copy of the card flies off, so the next card is usable straight away.
 function flyAway(correct) {
   const card = $('card'), box = card.getBoundingClientRect(), ghost = card.cloneNode(true);
   ghost.removeAttribute('id');
   ghost.setAttribute('aria-hidden', 'true');
   ghost.tabIndex = -1;
   ghost.className = 'ghost ' + (correct ? 'right' : 'wrong');
-  ghost.style.cssText = `left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;font-size:2.2rem;white-space:pre-line;overflow-wrap:anywhere`;
+  ghost.style.cssText = `left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;font-size:2.2rem;display:flex;flex-direction:column;align-items:center;justify-content:center`;
   document.body.append(ghost);
   const side = correct ? 1 : -1;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const end = still ? 'none' : `translateX(${side * (innerWidth + 100)}px) rotate(${side * 18}deg)`;
   ghost.animate([
     {transform: 'none', opacity: 1},
     {transform: still ? 'none' : `translateX(${side * 24}px) rotate(${side * 3}deg)`, opacity: 1, offset: .3},
-    {transform: end, opacity: 0}
+    {transform: still ? 'none' : `translateX(${side * (innerWidth + 100)}px) rotate(${side * 18}deg)`, opacity: 0}
   ], {duration: 650, easing: 'ease-in', fill: 'forwards'}).onfinish = () => ghost.remove();
 }
 function grade(correct) {
-  if (session.intro) return;
+  const item = session.item, {card, reverse} = item, n = session.node;
+  if (item.intro) return;
   flyAway(correct);
-  const item = current();
-  if (!session.known && record(item, correct)) {
-    session.mastered.push(item.card);
-    session.note = `🎉 Mastered: ${item.card.jp}`;
+  const note = [];
+  if (!n.recap) {
+    const p = entry(card), was = learned(n.id, card);
+    const st = p[reverse ? 'ej' : 'je'] ||= blank();
+    if (correct) { st.right++; st.streak++; } else { st.wrong++; st.streak = 0; }
+    st.last = Date.now();
+    if (!was && learned(n.id, card)) note.push('🎉 Learned: ', ruby(card.jp));
   }
   if (correct) session.right++;
   else {
-    if (!session.missed.some(m => m.card === item.card && m.reverse === item.reverse)) session.missed.push(item);
-    if (!session.fixed) session.retry.push({item, at: session.done + 4});
-    session.note = `${item.card.jp} = ${item.card.en}. ${session.fixed ? '' : ' It will come back soon.'}`;
+    if (!session.missed.includes(card)) session.missed.push(card);
+    if (session.queue) { if (n.recap && !n.done) session.queue.push({card, reverse}); }
+    else session.retry.push({item: {card, reverse}, at: session.done + 4});
+    note.push(ruby(card.jp), ` = ${card.en}`);
   }
+  session.note = note;
   session.done++;
+  if (n.recap && !n.done) state.recaps[n.id] = session.queue.slice(session.done).map(q => ({course: q.card.course, jp: q.card.jp, reverse: q.reverse}));
+  store();
   advance();
 }
+function results() {
+  const n = session.node;
+  const complete = !n.done && (n.recap || finished());
+  if (complete) { state.done[n.id] = true; delete state.recaps[n.id]; store(); }
+  const list = nodes(n.path), index = list.findIndex(x => x.id === n.id);
+  const now = list[index], after = list[index + 1];
+  $('resultTitle').textContent = complete ? (n.recap ? '🏆 Recap complete!' : '🏆 Course complete!') : 'Lesson finished!';
+  $('score').textContent = `You got ${session.right} of ${session.done} answers right.` +
+    (!now.done ? ` ${learnedCount(now)} of ${now.cards.length} words learned.` : '') +
+    (complete && after ? ` Unlocked: ${after.title}.` : complete ? ' You have finished every lesson here.' : '');
+  $('missedList').hidden = !session.missed.length;
+  $('missedList').replaceChildren(...session.missed.map(c => { const d = el('div', ''); d.append(ruby(c.jp), ` - ${c.en}`); return d; }));
+  const target = complete && after ? after : now;
+  $('continue').textContent = complete && after ? 'Next lesson' : now.done ? 'Practise again' : 'Next lesson';
+  $('continue').onclick = () => complete && after ? openCourse(target) : start(target);
+  show('results');
+}
+
+// ---------- Controls ----------
 function flip() {
-  if (session.mode !== 'flip' || session.intro) return;
+  if (state.mode !== 'flip' || session.item.intro) return;
   session.flipped = !session.flipped;
   face();
 }
@@ -422,57 +509,70 @@ $('gotIt').onclick = learn;
 $('card').onclick = flip;
 $('knew').onclick = () => grade(true);
 $('again').onclick = () => grade(false);
+$('override').onclick = () => grade(true);
 $('typeControls').onsubmit = e => {
   e.preventDefault();
   if (session.result !== null) return grade(session.result);
   if (!$('answer').value.trim()) { $('feedback').textContent = 'Type an answer first (or type ? if you don\'t know).'; $('feedback').className = 'muted'; return; }
-  const {card, reverse} = current();
-  const expected = reverse ? card.jp : card.en;
-  session.result = isCorrect($('answer').value, expected, reverse);
-  $('feedback').textContent = session.result ? `Correct! ${expected}` : `Not quite. Answer: ${expected}`;
+  const {card, reverse} = session.item;
+  session.result = isCorrect($('answer').value, card, reverse);
+  $('feedback').replaceChildren(session.result ? 'Correct! ' : 'Not quite. Answer: ', reverse ? ruby(card.jp) : card.en);
   $('feedback').className = session.result ? 'good' : 'bad';
   $('override').hidden = session.result;
   $('card').className = session.result ? 'right' : 'wrong';
   $('answer').readOnly = true;
   $('check').textContent = 'Next';
 };
-$('override').onclick = () => grade(true);
 // Enter confirms a conversion in a Japanese keyboard: don't submit then.
 $('answer').onkeydown = e => { if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229 || e.repeat)) e.preventDefault(); };
 document.onkeydown = e => {
   if ($('study').hidden || e.repeat || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
   const arrow = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
-  if (session.intro) { if (e.key === 'ArrowRight') { e.preventDefault(); learn(); } return; }
-  // Typed mode: arrows only grade after checking, so they still move the cursor while typing.
-  if (session.mode === 'type') {
+  if (session.item.intro) { if (e.key === 'ArrowRight') { e.preventDefault(); learn(); } return; }
+  if (state.mode === 'type') {
     if (arrow && session.result !== null) { e.preventDefault(); grade(e.key === 'ArrowRight'); }
     return;
   }
   if (arrow) { e.preventDefault(); grade(e.key === 'ArrowRight'); }
   if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); flip(); }
-  if (e.key === '1') grade(false);
-  if (e.key === '2') grade(true);
 };
-function results() {
-  const missed = session.missed;
-  $('score').textContent = `You got ${session.right} of ${session.total} right.` +
-    (session.mastered.length ? ` 🎉 Newly mastered: ${session.mastered.length}.` : '') +
-    (!missed.length ? ' Great work!' : session.known ? '' : ' Mistakes are how the app knows what to practise.');
-  $('missedList').hidden = $('retry').hidden = !missed.length;
-  $('missedList').replaceChildren(...missed.map(m => el('div', `${m.card.jp} - ${m.card.en}`)));
-  show('results');
-}
-// Empty, zero or invalid means as many cards as the deck has words.
-const amount = () => Math.max(0, Math.floor(Number($('amount').value) || 0));
-$('start').onclick = $('restart').onclick = () => start(amount());
-document.querySelectorAll('[data-amount]').forEach(b => b.onclick = () => $('amount').value = b.dataset.amount);
-$('retry').onclick = () => start(0, session.missed);
-$('knownDeck').onchange = e => { deck.known = e.target.checked; store(); showKnown(); summary(); };
+$('mode').onchange = e => { state.mode = e.target.value; store(); };
+$('start').onclick = () => start(selected);
 $('reset').onclick = () => {
-  if (!confirm(`Reset all learning progress for "${deck.name}"?`)) return;
-  deck.cards.forEach(c => delete c.p);
+  if (!confirm(`Reset progress for "${selected.title}"? Later courses lock again until you complete it.`)) return;
+  delete state.progress[selected.id];
+  delete state.done[selected.id];
   store();
-  summary();
+  openCourse(nodes(selected.path).find(n => n.id === selected.id));
+};
+$('upload').onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  $('message').textContent = '';
+  try {
+    const {cards, skipped} = parse(decode(await file.arrayBuffer()));
+    // Progress is saved per Japanese word, so each may appear only once.
+    pending = cards.filter((c, i) => cards.findIndex(o => o.jp === c.jp) === i);
+    if (!pending.length) { $('message').textContent = 'No word pairs found. Use: Japanese - English'; return; }
+    if (pending.length < cards.length) skipped.push(`${cards.length - pending.length} repeated word(s)`);
+    $('name').value = file.name.replace(/\.txt$/i, '');
+    $('known').checked = false;
+    const parts = Math.ceil(pending.length / UPLOAD_SIZE);
+    $('summary').textContent = `${pending.length} words → ${parts} course(s).`;
+    $('skipped').hidden = !skipped.length;
+    $('skipped').textContent = `Skipped:\n${skipped.join('\n')}`;
+    $('previewRows').replaceChildren(...pending.map(wordRow));
+    show('preview');
+  } catch { $('message').textContent = 'That file could not be read.'; }
+};
+$('save').onclick = () => {
+  const up = makeUpload(`u${Date.now()}`, $('name').value.trim() || 'My words', pending);
+  state.uploads.push(up);
+  if ($('known').checked) nodes(up).forEach(n => state.done[n.id] = true);
+  const ok = store();
+  home();
+  if (!ok) $('message').textContent = 'This browser blocked saving. Progress will be lost when you close the page.';
 };
 document.querySelectorAll('[data-home]').forEach(b => b.onclick = home);
 home();
